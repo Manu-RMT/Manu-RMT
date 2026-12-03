@@ -17,6 +17,8 @@
 ![Databricks](https://img.shields.io/badge/Databricks-FF3621?style=flat-square&logo=databricks&logoColor=white)
 ![Snowflake](https://img.shields.io/badge/Snowflake-29B5E8?style=flat-square&logo=snowflake&logoColor=white)
 ![dbt](https://img.shields.io/badge/dbt-FF694B?style=flat-square&logo=dbt&logoColor=white)
+![Airflow](https://img.shields.io/badge/Airflow-017CEE?style=flat-square&logo=apacheairflow&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white)
 ![Pentaho](https://img.shields.io/badge/Pentaho_PDI-3E8E41?style=flat-square)
 </div>
 
@@ -57,7 +59,7 @@ Des applications santé, finance, RH et relation client s'échangent chaque jour
 - **Sécurité & traçabilité** : chiffrement, logs, traçabilité des données en erreur.
 - **Recette** : recette des flux Pentaho et des rapports Power BI (avec gestion des versions).
 - **Flux RH** : transfert automatique des bulletins de paie vers un coffre-fort numérique, flux comptables RH vers l'ERP finance, requêtes SQL d'automatisation des données RH.
-- **SQL Oracle** : refactoring de requêtesde suivi des flux Pentaho.
+- **SQL Oracle** : refactoring de requêtes de suivi des flux Pentaho.
 
 **Résultat** : des flux critiques qui tournent chaque jour, des données de meilleure qualité pour les métiers, des requêtes plus faciles à maintenir. ex. délai de résolution d'incident divisé par deux.
 
@@ -70,13 +72,38 @@ Des applications santé, finance, RH et relation client s'échangent chaque jour
 
 | Projet | Ce qu'il démontre | Stack | Code |
 | :--- | :--- | :--- | :--- |
+| 🍕 **FoodIsland** | Pipeline complet S3 → Databricks → dbt orchestré par Airflow, avec une couche IA (RAG, text-to-SQL) | AWS S3 • Databricks • dbt • Airflow • Docker • Python | [Code](https://github.com/Manu-RMT/06_FoodIsland_AWS_x_Databricks_x_DBT) |
 | 🏦 **Banque** | Qualité, quarantaine, SCD1/SCD2, dashboard | Databricks • DLT • PySpark | [Code](https://github.com/Manu-RMT/databricks_bank) |
 | ✈️ **Flights** | Ingestion incrémentale, CDC, modèle en étoile | Databricks • DLT • Auto Loader | [Code](https://github.com/Manu-RMT/databricks_flights) |
 | ❄️ **Airbnb** | dbt de niveau production, snapshots SCD2, tests | Snowflake • dbt • AWS | [Code](https://github.com/Manu-RMT/DBT_Cloud_Snowflake_AWS_AIRBNB) |
 | 🛒 **E-commerce** | Pipeline complet jusqu'au dashboard | Databricks • PySpark • SQL | [Code](https://github.com/Manu-RMT/databricks-ecommerce) |
 | 🎬 **TMDB** | Fonctions PySpark réutilisables, dashboard | Databricks • PySpark | [Code](https://github.com/Manu-RMT/databricks-movies-analytics) |
 
-> 🔧 **En cours** : orchestration Airflow (Astronomer Cosmos) et CI/CD GitHub Actions sur un projet dbt + Databricks.
+> 🔧 **En cours** : CI/CD GitHub Actions sur le projet FoodIsland (dbt + Databricks).
+
+## 🍕 FoodIsland : pipeline complet et couche IA
+**Problème** : des données de livraison de repas (~10 M de commandes, ~23 M de lignes de commande, ~300 K avis libres) à transformer en tables fiables, puis à rendre interrogeables sans écrire de SQL.
+**Réalisation** : CSV sur **Amazon S3**, job **Databricks** pour la couche Bronze, modèles **dbt** pour Silver et Gold avec des tests entre les couches, le tout enchaîné par un DAG **Airflow** (Docker) de 8 tâches. Au-dessus, une couche IA : enrichissement des avis par LLM (Databricks Model Serving ou Ollama), chatbot **RAG** (Streamlit, Gemini ou Ollama) et **text-to-SQL** sur la couche Gold.
+**Résultat** : un pipeline relançable de bout en bout par un seul DAG, où un test en échec arrête le flux avant la construction de Gold ; des avis interrogeables en langage naturel avec les avis sources affichés ; un entrepôt interrogeable sans écrire de SQL.
+
+
+<img width="600" alt="Architecture du projet FoodIsland" src="https://github.com/user-attachments/assets/4163243b-551e-47e9-915f-9252ba37c006" />
+
+
+<details>
+<summary>🔧 Détails techniques</summary>
+
+- DAG Airflow : `bronze_pipeline` (`DatabricksRunNowOperator`) → `dbt_silver` → `dbt_test_silver` → `dbt_gold` → `dbt_test_gold` → `enrich_reviews_with_databricks` → `enrich_reviews_with_ollama` → `dbt_build_ai`
+- Modèle Gold : 1 table de faits (commandes), 2 dimensions (restaurants, clients) et 3 marts (revenu quotidien par ville, performance des restaurants, SLA de livraison)
+- RAG : embeddings des avis mis en cache (parquet), similarité cosinus, réponse limitée aux avis retrouvés ; interface Streamlit avec filtre par ville et score de pertinence
+- Text-to-SQL : prompt composé du schéma Gold, des jointures autorisées, des règles de qualité SQL (alias, agrégation avant jointure) et d'exemples
+- Fournisseur d'IA interchangeable via une variable d'environnement (`databricks`, `ollama`, `gemini`, `openai`)
+</details>
+
+🔗 [Voir le code](https://github.com/Manu-RMT/06_FoodIsland_AWS_x_Databricks_x_DBT)
+
+---
+
 ## 🏦 Banque : clients et transactions
 **Problème** : des données clients, comptes et transactions de qualité inégale ; les erreurs doivent être repérées avant d'atteindre les rapports.
 **Réalisation** : pipeline Landing → Bronze → Silver → Gold en Delta Live Tables, règles de qualité (Expectations), **quarantaine** des lignes invalides, **SCD1** (clients) et **SCD2** (transactions), tables Gold pour la BI.
@@ -142,7 +169,7 @@ De la préparation des données au modèle, aux indicateurs **DAX** et à la mis
 | :--- | :--- | :--- | :--- |
 | 📈 **Suivi de projet** | Suivi de santé d'un projet | Avancement planning, Coût estimé à terminaison, Tâche critique | [Code](https://github.com/Manu-RMT/01_PBI_Gestion_Projet) |
 | 🛒 **Hypermarché** | Pilotage commercial | CA Global, Profits, Rentabilité par magasin | [Code](https://github.com/Manu-RMT/Hypermarche-Power-BI) |
-| 👥 **Ressources humaines** | Effectifs, promotions, retraites, mobilité | NB effectif droit promotion, Répartition H/F dans les services, Ancienneté  | [Code](https://github.com/Manu-RMT/RH_Power_BI) |
+| 👥 **Ressources humaines** | Effectifs, promotions, retraites, mobilité | NB effectif droit promotion, Répartition H/F dans les services, Ancienneté | [Code](https://github.com/Manu-RMT/RH_Power_BI) |
 
 | | | |
 | :---: | :---: | :---: |
@@ -152,7 +179,7 @@ De la préparation des données au modèle, aux indicateurs **DAX** et à la mis
 
 # 🏅 Badges & formation continue
 - **Snowflake Hands-On Essentials** : badges Data Warehousing, Data Engineering, Data Lake, Data Sharing, Data Application Builders.
-- **IA agentique** (en cours, autoformation) : LLM, RAG, agents sur plateformes data.
+- **IA appliquée aux données** : LLM, RAG et text-to-SQL (projet FoodIsland) ; agents sur plateformes data en cours d'autoformation.
 
 # 🧭 Parcours
 
@@ -182,7 +209,7 @@ De la préparation des données au modèle, aux indicateurs **DAX** et à la mis
 | :--- | :--- |
 | **En production / emploi** | Pentaho PDI, SQL Server, Oracle SQL & PL/SQL, PostgreSQL, Power BI, Power Query, Git, REST API (Postman) |
 | **Stages, alternance, postes précédents** | SSIS, Power Apps, Power Automate, VBA, SAP/Primavera P6 (extraction), Django, PHP |
-| **Projets perso & autoformation** | Databricks, PySpark, Delta Live Tables, Snowflake, dbt, Docker, Python (Pandas) |
+| **Projets perso & autoformation** | Databricks, PySpark, Delta Live Tables, Snowflake, dbt, Airflow, Docker, AWS S3, Streamlit, Python (Pandas) |
 | **Notions** | C# (formation DUT) |
 
 **Méthodes** : Agile/Scrum, Jira, cycle en V, modélisation dimensionnelle (étoile, SCD 1/2), cahiers des charges.
