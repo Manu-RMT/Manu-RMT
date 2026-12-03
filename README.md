@@ -190,6 +190,7 @@ De la préparation des données au modèle, aux indicateurs **DAX** et à la mis
 | Mai – août 2023 | Développeur BI & Power Platform (stage) | Handicap International |
 | Mai – août 2022 | Développeur informatique (stage) | Néatemys |
 | Nov. 2019 – août 2021 | Analyste développeur web & logistique | Solulog |
+| Mai. 2021 – août 2021 | Développeur WEB (stage) | Silvernet |
 
 **🎓 Formation** : 
 > - M2 Business Intelligence & Analytics (Lyon 2)
